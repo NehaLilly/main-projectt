@@ -1,5 +1,6 @@
 import { useRef, useState, useEffect } from "react";
 import { emitProctorEvent } from "../events/proctorEventEmitter";
+import { useAudioMonitoring } from "./useAudioMonitoring";
 
 const Camera = (window as any).Camera;
 const FaceMesh = (window as any).FaceMesh;
@@ -14,6 +15,19 @@ export function useAIMonitoring(studentId: string) {
   const [micActive, setMicActive] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
 
+  // 🔊 AUDIO MONITORING (ADDED)
+  const {
+    startAudioMonitoring,
+    stopAudioMonitoring,
+  } = useAudioMonitoring(() => {
+    emitProctorEvent({
+      studentId,
+      timestamp: Date.now(),
+      type: "audio_detected",
+      severity: "medium",
+    });
+  });
+
   async function start() {
     if (streamRef.current) return; // prevent double start
 
@@ -24,6 +38,9 @@ export function useAIMonitoring(studentId: string) {
 
     streamRef.current = stream;
     setMicActive(stream.getAudioTracks().length > 0);
+
+    // 🔊 START AUDIO MONITORING
+    startAudioMonitoring();
 
     const video = document.createElement("video");
     video.srcObject = stream;
@@ -97,7 +114,7 @@ export function useAIMonitoring(studentId: string) {
     }
   }
 
-  // fullscreen
+  // FULLSCREEN EXIT
   useEffect(() => {
     const onFs = () => {
       if (!document.fullscreenElement) {
@@ -114,7 +131,7 @@ export function useAIMonitoring(studentId: string) {
     return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
 
-  // tab switch
+  // TAB SWITCH
   useEffect(() => {
     const onVis = () => {
       if (document.hidden) {
@@ -129,8 +146,33 @@ export function useAIMonitoring(studentId: string) {
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
+  
 
-  // YOLO polling
+// COPY / PASTE DETECTION (FIXED)
+useEffect(() => {
+  const handler = (e: ClipboardEvent) => {
+    emitProctorEvent({
+      studentId,
+      timestamp: Date.now(),
+      type: "copy_paste",
+      severity: e.type === "paste" ? "high" : "medium",
+    });
+  };
+
+  // CAPTURE = true is the key
+  window.addEventListener("copy", handler, true);
+  window.addEventListener("cut", handler, true);
+  window.addEventListener("paste", handler, true);
+
+  return () => {
+    window.removeEventListener("copy", handler, true);
+    window.removeEventListener("cut", handler, true);
+    window.removeEventListener("paste", handler, true);
+  };
+}, []);
+
+
+  // YOLO POLLING
   useEffect(() => {
     if (!cameraReady || !videoRef.current) return;
 
@@ -167,6 +209,7 @@ export function useAIMonitoring(studentId: string) {
   // CLEANUP
   useEffect(() => {
     return () => {
+      stopAudioMonitoring();
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     };
