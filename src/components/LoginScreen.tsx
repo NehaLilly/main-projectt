@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Shield, User, Lock, Monitor } from 'lucide-react';
+import { User, Lock, Monitor } from 'lucide-react';
 
 interface LoginScreenProps {
   onLogin: (type: 'student' | 'admin') => void;
@@ -17,93 +17,120 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-900 via-blue-800 to-teal-800">
-      <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full mb-4">
-  <img
-    src="/assets/image.png"
-    alt="Custom Icon"
-    className="w-15 h-15"
-  />
+    <div className="min-h-screen bg-gradient-to-br from-blue-950 via-blue-900 to-teal-900 flex items-center justify-center px-10">
+      
+      {/* Main Container */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 w-full max-w-5xl bg-white/95 backdrop-blur rounded-2xl shadow-2xl overflow-hidden">
+
+   {/* LEFT PANEL – Branding */}
+<div className="hidden lg:flex flex-col bg-gradient-to-br from-blue-700 to-teal-600 text-white p-12">
+
+  {/* Logo – top center */}
+  <div className="flex justify-center mb-300">
+    <img
+      src="/assets/image.png"
+      alt="EVA Logo"
+      className="w-20 h-20 drop-shadow-md"
+    />
+  </div>
+
+  {/* Centered Branding Content */}
+  <div className="flex flex-1 flex-col justify-center items-center text-center -mt-6">
+    <h1 className="text-4xl font-bold mb-3 tracking-wider drop-shadow-sm">
+      EVA
+    </h1>
+
+    <p className="text-lg leading-relaxed opacity-90">
+      Exam Vigilance Assistant
+      <br />
+      Secure • Smart • AI-Proctored
+    </p>
+  </div>
+
 </div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">EVA</h1>
-          <p className="text-gray-600">Exam Vigilance Assistant</p>
-        </div>
 
-        <div className="flex mb-6 bg-gray-100 rounded-lg p-1">
-          <button
-            type="button"
-            onClick={() => setSelectedRole('student')}
-            className={`flex-1 flex items-center justify-center py-2 px-4 rounded-md transition-all ${
-              selectedRole === 'student'
-                ? 'bg-blue-600 text-white shadow-md'
-                : 'text-gray-600 hover:text-blue-600'
-            }`}
-          >
-            <User className="w-4 h-4 mr-2" />
-            Student
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedRole('admin')}
-            className={`flex-1 flex items-center justify-center py-2 px-4 rounded-md transition-all ${
-              selectedRole === 'admin'
-                ? 'bg-blue-600 text-white shadow-md'
-                : 'text-gray-600 hover:text-blue-600'
-            }`}
-          >
-            <Monitor className="w-4 h-4 mr-2" />
-            Admin
-          </button>
-        </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Username
-            </label>
-            <input
-              type="text"
-              value={credentials.username}
-              onChange={(e) => setCredentials({ ...credentials, username: e.target.value })}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-              placeholder={selectedRole === 'student' ? 'Enter student ID' : 'Enter admin username'}
-              required
-            />
+        {/* RIGHT PANEL – Login */}
+        <div className="p-10 lg:p-12">
+          <h2 className="text-2xl font-semibold text-gray-900 mb-2">
+            Sign in
+          </h2>
+          <p className="text-gray-600 mb-8">
+            Login as Student or Administrator
+          </p>
+
+          {/* Role Switch */}
+          <div className="flex border border-gray-200 rounded-lg overflow-hidden mb-8">
+            <button
+              onClick={() => setSelectedRole('student')}
+              className={`flex-1 flex items-center justify-center gap-2 py-3 font-medium transition
+                ${selectedRole === 'student'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-white text-gray-600 hover:bg-gray-100'
+                }`}
+            >
+              <User size={18} />
+              Student
+            </button>
+            <button
+              onClick={() => setSelectedRole('admin')}
+              className={`flex-1 flex items-center justify-center gap-2 py-3 font-medium transition
+                ${selectedRole === 'admin'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-white text-gray-600 hover:bg-gray-100'
+                }`}
+            >
+              <Monitor size={18} />
+              Admin
+            </button>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Password
-            </label>
-            <input
-              type="password"
-              value={credentials.password}
-              onChange={(e) => setCredentials({ ...credentials, password: e.target.value })}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-              placeholder="Enter password"
-              required
-            />
-          </div>
+          {/* Form */}
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Username
+              </label>
+              <input
+                type="text"
+                value={credentials.username}
+                onChange={(e) =>
+                  setCredentials({ ...credentials, username: e.target.value })
+                }
+                placeholder={
+                  selectedRole === 'student'
+                    ? 'Student ID'
+                    : 'Admin Username'
+                }
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                required
+              />
+            </div>
 
-          <button
-            type="submit"
-            className="w-full bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700 transition-colors flex items-center justify-center"
-          >
-            <Lock className="w-4 h-4 mr-2" />
-            Secure Login
-          </button>
-        </form>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Password
+              </label>
+              <input
+                type="password"
+                value={credentials.password}
+                onChange={(e) =>
+                  setCredentials({ ...credentials, password: e.target.value })
+                }
+                placeholder="Password"
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                required
+              />
+            </div>
 
-        <div className="mt-6 p-4 bg-blue-50 rounded-lg">
-          <h3 className="text-sm font-medium text-blue-900 mb-2">Security Features</h3>
-          <ul className="text-xs text-blue-700 space-y-1">
-            <li>• Real-time AI monitoring</li>
-            <li>• Webcam & audio surveillance</li>
-            <li>• Tab switching detection</li>
-            <li>• Copy-paste prevention</li>
-          </ul>
+            <button
+              type="submit"
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-semibold flex items-center justify-center gap-2 transition"
+            >
+              <Lock size={18} />
+              Login
+            </button>
+          </form>
         </div>
       </div>
     </div>

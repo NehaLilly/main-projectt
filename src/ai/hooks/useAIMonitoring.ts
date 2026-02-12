@@ -1,10 +1,6 @@
 import { useRef, useState, useEffect } from "react";
 import { emitProctorEvent } from "../events/proctorEventEmitter";
 
-const Camera = (window as any).Camera;
-const FaceMesh = (window as any).FaceMesh;
-const Hands = (window as any).Hands;
-
 export function useAIMonitoring(studentId: string) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -14,11 +10,14 @@ export function useAIMonitoring(studentId: string) {
   const [micActive, setMicActive] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
 
+  // =========================
+  // START CAMERA ONLY
+  // =========================
   async function start() {
-    if (streamRef.current) return; // prevent double start
+    if (streamRef.current) return;
 
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: true,
+      video: { width: 1280, height: 720 },
       audio: true,
     });
 
@@ -39,65 +38,25 @@ export function useAIMonitoring(studentId: string) {
 
     videoRef.current = video;
     setCameraReady(true);
-
     attachVideo();
-
-    const faceMesh = new FaceMesh({
-      locateFile: (f: string) =>
-        `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${f}`,
-    });
-    faceMesh.setOptions({ maxNumFaces: 1 });
-
-    const hands = new Hands({
-      locateFile: (f: string) =>
-        `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`,
-    });
-    hands.setOptions({ maxNumHands: 4 });
-
-    faceMesh.onResults((res: any) => {
-      if (!res.multiFaceLandmarks?.length) {
-        emitProctorEvent({
-          studentId,
-          timestamp: Date.now(),
-          type: "face_missing",
-          severity: "high",
-        });
-      }
-    });
-
-    hands.onResults((res: any) => {
-      const count = res.multiHandLandmarks?.length || 0;
-      if (count > 2) {
-        emitProctorEvent({
-          studentId,
-          timestamp: Date.now(),
-          type: "multiple_hands",
-          severity: "high",
-        });
-      }
-    });
-
-    const cam = new Camera(video, {
-      onFrame: async () => {
-        await faceMesh.send({ image: video });
-        await hands.send({ image: video });
-      },
-    });
-
-    cam.start();
   }
 
+  // =========================
+  // ATTACH VIDEO
+  // =========================
   function attachVideo() {
     if (containerRef.current && videoRef.current) {
       containerRef.current.innerHTML = "";
       containerRef.current.appendChild(videoRef.current);
       videoRef.current.style.width = "100%";
       videoRef.current.style.height = "100%";
-      videoRef.current.style.objectFit = "cover";
+      videoRef.current.style.objectFit = "contain";
     }
   }
 
-  // fullscreen
+  // =========================
+  // FULLSCREEN ENFORCEMENT
+  // =========================
   useEffect(() => {
     const onFs = () => {
       if (!document.fullscreenElement) {
@@ -110,11 +69,15 @@ export function useAIMonitoring(studentId: string) {
         document.documentElement.requestFullscreen().catch(() => {});
       }
     };
+
     document.addEventListener("fullscreenchange", onFs);
-    return () => document.removeEventListener("fullscreenchange", onFs);
+    return () =>
+      document.removeEventListener("fullscreenchange", onFs);
   }, []);
 
-  // tab switch
+  // =========================
+  // TAB SWITCH DETECTION
+  // =========================
   useEffect(() => {
     const onVis = () => {
       if (document.hidden) {
@@ -126,11 +89,15 @@ export function useAIMonitoring(studentId: string) {
         });
       }
     };
+
     document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
+    return () =>
+      document.removeEventListener("visibilitychange", onVis);
   }, []);
 
-  // YOLO polling
+  // =========================
+  // YOLO + MEDIAPIPE (BACKEND)
+  // =========================
   useEffect(() => {
     if (!cameraReady || !videoRef.current) return;
 
@@ -146,7 +113,6 @@ export function useAIMonitoring(studentId: string) {
       if (!ctx) return;
 
       ctx.drawImage(videoRef.current, 0, 0);
-
       const frame = canvas.toDataURL("image/jpeg").split(",")[1];
 
       const res = await fetch("http://localhost:8000/detect_objects", {
@@ -164,7 +130,9 @@ export function useAIMonitoring(studentId: string) {
     return () => clearInterval(interval);
   }, [cameraReady]);
 
+  // =========================
   // CLEANUP
+  // =========================
   useEffect(() => {
     return () => {
       streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -172,5 +140,9 @@ export function useAIMonitoring(studentId: string) {
     };
   }, []);
 
-  return { start, containerRef, micActive, attachVideo };
+  return {
+    start,
+    containerRef,
+    micActive,
+  };
 }

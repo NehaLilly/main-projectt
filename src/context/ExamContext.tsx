@@ -9,11 +9,22 @@ interface CodeSubmission {
   timestamp: Date;
 }
 
+interface SuspiciousActivity {
+  id: string;
+  type: string;
+  severity: "low" | "medium" | "high";
+  description: string;
+  timestamp: Date;
+}
+
 interface ExamState {
   mode: ExamMode;
   currentQuestion: number;
   timeRemaining: number;
   codeSubmissions: CodeSubmission[];
+  suspiciousActivities: SuspiciousActivity[];
+  tabSwitches: number;
+  copyPasteAttempts: number;
 }
 
 interface ExamContextType {
@@ -23,6 +34,9 @@ interface ExamContextType {
   endExam: () => void;
   submitCode: (code: string, language: string) => void;
   updateTimeRemaining: (time: number) => void;
+  addSuspiciousActivity: (
+    activity: Omit<SuspiciousActivity, "id" | "timestamp">
+  ) => void;
 }
 
 const ExamContext = createContext<ExamContextType | null>(null);
@@ -33,6 +47,9 @@ export function ExamProvider({ children }: { children: ReactNode }) {
     currentQuestion: 1,
     timeRemaining: 3600,
     codeSubmissions: [],
+    suspiciousActivities: [],     // ✅ ALWAYS an array
+    tabSwitches: 0,
+    copyPasteAttempts: 0,
   });
 
   const startInterview = () => {
@@ -66,6 +83,29 @@ export function ExamProvider({ children }: { children: ReactNode }) {
     setExamState((p) => ({ ...p, timeRemaining: time }));
   };
 
+  const addSuspiciousActivity = (
+    activity: Omit<SuspiciousActivity, "id" | "timestamp">
+  ) => {
+    const newActivity: SuspiciousActivity = {
+      ...activity,
+      id: Date.now().toString(),
+      timestamp: new Date(),
+    };
+
+    setExamState((p) => ({
+      ...p,
+      suspiciousActivities: [...p.suspiciousActivities, newActivity],
+      tabSwitches:
+        activity.type === "tab-switch"
+          ? p.tabSwitches + 1
+          : p.tabSwitches,
+      copyPasteAttempts:
+        activity.type === "copy-paste"
+          ? p.copyPasteAttempts + 1
+          : p.copyPasteAttempts,
+    }));
+  };
+
   return (
     <ExamContext.Provider
       value={{
@@ -75,6 +115,7 @@ export function ExamProvider({ children }: { children: ReactNode }) {
         endExam,
         submitCode,
         updateTimeRemaining,
+        addSuspiciousActivity,
       }}
     >
       {children}
