@@ -1,17 +1,18 @@
 import { useRef, useState, useEffect } from "react";
 import { emitProctorEvent } from "../events/proctorEventEmitter";
 
+const FRAME_INTERVAL_MS = 2000;
+
 export function useAIMonitoring(studentId: string) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const yoloCooldownRef = useRef<number>(0);
 
   const [micActive, setMicActive] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
 
   // =========================
-  // START CAMERA ONLY
+  // START CAMERA
   // =========================
   async function start() {
     if (streamRef.current) return;
@@ -45,13 +46,14 @@ export function useAIMonitoring(studentId: string) {
   // ATTACH VIDEO
   // =========================
   function attachVideo() {
-    if (containerRef.current && videoRef.current) {
-      containerRef.current.innerHTML = "";
-      containerRef.current.appendChild(videoRef.current);
-      videoRef.current.style.width = "100%";
-      videoRef.current.style.height = "100%";
-      videoRef.current.style.objectFit = "contain";
-    }
+    if (!containerRef.current || !videoRef.current) return;
+
+    containerRef.current.innerHTML = "";
+    containerRef.current.appendChild(videoRef.current);
+
+    videoRef.current.style.width = "100%";
+    videoRef.current.style.height = "100%";
+    videoRef.current.style.objectFit = "contain";
   }
 
   // =========================
@@ -66,14 +68,14 @@ export function useAIMonitoring(studentId: string) {
           type: "fullscreen_exit",
           severity: "high",
         });
+
         document.documentElement.requestFullscreen().catch(() => {});
       }
     };
 
     document.addEventListener("fullscreenchange", onFs);
-    return () =>
-      document.removeEventListener("fullscreenchange", onFs);
-  }, []);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, [studentId]);
 
   // =========================
   // TAB SWITCH DETECTION
@@ -91,44 +93,63 @@ export function useAIMonitoring(studentId: string) {
     };
 
     document.addEventListener("visibilitychange", onVis);
-    return () =>
-      document.removeEventListener("visibilitychange", onVis);
-  }, []);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [studentId]);
 
   // =========================
-  // YOLO + MEDIAPIPE (BACKEND)
+  // FRAME → BACKEND PIPELINE
   // =========================
   useEffect(() => {
     if (!cameraReady || !videoRef.current) return;
 
     const interval = setInterval(async () => {
-      if (!videoRef.current) return;
-      if (Date.now() - yoloCooldownRef.current < 8000) return;
+      const video = videoRef.current;
+      if (!video) return;
 
       const canvas = document.createElement("canvas");
-      canvas.width = videoRef.current.videoWidth;
-      canvas.height = videoRef.current.videoHeight;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
 
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      ctx.drawImage(videoRef.current, 0, 0);
-      const frame = canvas.toDataURL("image/jpeg").split(",")[1];
+      ctx.drawImage(video, 0, 0);
 
-      const res = await fetch("http://localhost:8000/detect_objects", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentId, image: frame }),
-      });
+      const frameBase64 = canvas
+        .toDataURL("image/jpeg", 0.85)
+        .split(",")[1];
 
-      const data = await res.json();
-      if (data?.detections?.length) {
-        yoloCooldownRef.current = Date.now();
+      try {
+        const res = await fetch("http://localhost:8000/detect_objects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            studentId,
+            image: frameBase64,
+          }),
+        });
+
+        const detections = await res.json();
+        if (!Array.isArray(detections)) return;
+
+        // 🔥 BACKEND IS SOURCE OF TRUTH
+        detections.forEach((d: any) => {
+          emitProctorEvent({
+            studentId,
+            timestamp: Date.now(),
+            type: d.type,
+            severity: d.severity ?? "medium",
+            confidence: d.confidence,
+            direction: d.direction,
+          });
+        });
+      } catch (err) {
+        console.error("AI monitoring error:", err);
       }
-    }, 4000);
+    }, FRAME_INTERVAL_MS);
 
     return () => clearInterval(interval);
-  }, [cameraReady]);
+  }, [cameraReady, studentId]);
 
   // =========================
   // CLEANUP
