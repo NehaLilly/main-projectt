@@ -7,6 +7,8 @@ export interface ProctorEvent {
     | "face_missing"
     | "multiple_hands"
     | "fullscreen_exit"
-    | "tab_switch";
+    | "tab_switch"
+    | "audio_detected"
+    | "copy_paste"; // 🔊 ADD THIS
   severity: ProctorSeverity;
 }

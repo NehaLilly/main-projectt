@@ -1,15 +1,28 @@
 import { useRef, useState, useEffect } from "react";
 import { emitProctorEvent } from "../events/proctorEventEmitter";
+import { useAudioMonitoring } from "./useAudioMonitoring";
 
 const FRAME_INTERVAL_MS = 2000;
 
 export function useAIMonitoring(studentId: string) {
+
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
   const [micActive, setMicActive] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
+
+  // 🔊 AUDIO MONITORING
+  const { startAudioMonitoring, stopAudioMonitoring } =
+    useAudioMonitoring(() => {
+      emitProctorEvent({
+        studentId,
+        timestamp: Date.now(),
+        type: "audio_detected",
+        severity: "medium",
+      });
+    });
 
   // =========================
   // START CAMERA
@@ -25,6 +38,9 @@ export function useAIMonitoring(studentId: string) {
     streamRef.current = stream;
     setMicActive(stream.getAudioTracks().length > 0);
 
+    // START AUDIO MONITORING
+    startAudioMonitoring();
+
     const video = document.createElement("video");
     video.srcObject = stream;
     video.muted = true;
@@ -39,6 +55,7 @@ export function useAIMonitoring(studentId: string) {
 
     videoRef.current = video;
     setCameraReady(true);
+
     attachVideo();
   }
 
@@ -97,7 +114,31 @@ export function useAIMonitoring(studentId: string) {
   }, [studentId]);
 
   // =========================
-  // FRAME → BACKEND PIPELINE
+  // COPY / PASTE DETECTION
+  // =========================
+  useEffect(() => {
+    const handler = (e: ClipboardEvent) => {
+      emitProctorEvent({
+        studentId,
+        timestamp: Date.now(),
+        type: "copy_paste",
+        severity: e.type === "paste" ? "high" : "medium",
+      });
+    };
+
+    window.addEventListener("copy", handler, true);
+    window.addEventListener("cut", handler, true);
+    window.addEventListener("paste", handler, true);
+
+    return () => {
+      window.removeEventListener("copy", handler, true);
+      window.removeEventListener("cut", handler, true);
+      window.removeEventListener("paste", handler, true);
+    };
+  }, [studentId]);
+
+  // =========================
+  // YOLO POLLING
   // =========================
   useEffect(() => {
     if (!cameraReady || !videoRef.current) return;
@@ -129,11 +170,11 @@ export function useAIMonitoring(studentId: string) {
           }),
         });
 
-        const detections = await res.json();
-        if (!Array.isArray(detections)) return;
+        const data = await res.json();
 
-        // 🔥 BACKEND IS SOURCE OF TRUTH
-        detections.forEach((d: any) => {
+        if (!Array.isArray(data.detections)) return;
+
+        data.detections.forEach((d: any) => {
           emitProctorEvent({
             studentId,
             timestamp: Date.now(),
@@ -143,12 +184,15 @@ export function useAIMonitoring(studentId: string) {
             direction: d.direction,
           });
         });
+
       } catch (err) {
         console.error("AI monitoring error:", err);
       }
+
     }, FRAME_INTERVAL_MS);
 
     return () => clearInterval(interval);
+
   }, [cameraReady, studentId]);
 
   // =========================
@@ -156,6 +200,7 @@ export function useAIMonitoring(studentId: string) {
   // =========================
   useEffect(() => {
     return () => {
+      stopAudioMonitoring();
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     };
@@ -165,5 +210,6 @@ export function useAIMonitoring(studentId: string) {
     start,
     containerRef,
     micActive,
+    attachVideo,
   };
 }

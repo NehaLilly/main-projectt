@@ -2,6 +2,14 @@ import { createContext, useContext, useState, ReactNode } from "react";
 
 type ExamMode = "interview" | "coding" | "ended";
 
+interface SuspiciousActivity {
+  id: string;
+  type: string;
+  severity: "low" | "medium" | "high";
+  description: string;
+  timestamp: Date;
+}
+
 interface CodeSubmission {
   id: string;
   code: string;
@@ -47,40 +55,40 @@ export function ExamProvider({ children }: { children: ReactNode }) {
     currentQuestion: 1,
     timeRemaining: 3600,
     codeSubmissions: [],
+<<<<<<< HEAD
     suspiciousActivities: [],     // ✅ ALWAYS an array
     tabSwitches: 0,
     copyPasteAttempts: 0,
+=======
+    suspiciousActivities: [],
+>>>>>>> audioooocpppp
   });
 
-  const startInterview = () => {
-    setExamState((p) => ({ ...p, mode: "interview" }));
-  };
+  const addSuspiciousActivity = (activity: {
+    type: string;
+    severity: "low" | "medium" | "high";
+    description: string;
+  }) => {
+    const event = {
+      id: Date.now().toString(),
+      timestamp: new Date(),
+      ...activity,
+    };
 
-  const switchToCoding = () => {
-    setExamState((p) => ({ ...p, mode: "coding" }));
-  };
-
-  const endExam = () => {
-    setExamState((p) => ({ ...p, mode: "ended" }));
-  };
-
-  const submitCode = (code: string, language: string) => {
     setExamState((p) => ({
       ...p,
-      codeSubmissions: [
-        ...p.codeSubmissions,
-        {
-          id: Date.now().toString(),
-          code,
-          language,
-          timestamp: new Date(),
-        },
-      ],
+      suspiciousActivities: [...p.suspiciousActivities, event],
     }));
-  };
 
-  const updateTimeRemaining = (time: number) => {
-    setExamState((p) => ({ ...p, timeRemaining: time }));
+    // 🔥 SEND TO BACKEND (ADMIN DASHBOARD)
+    fetch("http://localhost:8000/proctor/event", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        studentId: "student_001",
+        ...event,
+      }),
+    }).catch(() => {});
   };
 
   const addSuspiciousActivity = (
@@ -110,11 +118,35 @@ export function ExamProvider({ children }: { children: ReactNode }) {
     <ExamContext.Provider
       value={{
         examState,
+<<<<<<< HEAD
         startInterview,
         switchToCoding,
         endExam,
         submitCode,
         updateTimeRemaining,
+=======
+        startInterview: () =>
+          setExamState((p) => ({ ...p, mode: "interview" })),
+        switchToCoding: () =>
+          setExamState((p) => ({ ...p, mode: "coding" })),
+        endExam: () =>
+          setExamState((p) => ({ ...p, mode: "ended" })),
+        submitCode: (code, language) =>
+          setExamState((p) => ({
+            ...p,
+            codeSubmissions: [
+              ...p.codeSubmissions,
+              {
+                id: Date.now().toString(),
+                code,
+                language,
+                timestamp: new Date(),
+              },
+            ],
+          })),
+        updateTimeRemaining: (time) =>
+          setExamState((p) => ({ ...p, timeRemaining: time })),
+>>>>>>> audioooocpppp
         addSuspiciousActivity,
       }}
     >
@@ -125,8 +157,6 @@ export function ExamProvider({ children }: { children: ReactNode }) {
 
 export function useExam() {
   const ctx = useContext(ExamContext);
-  if (!ctx) {
-    throw new Error("useExam must be used inside ExamProvider");
-  }
+  if (!ctx) throw new Error("useExam must be used inside ExamProvider");
   return ctx;
 }
