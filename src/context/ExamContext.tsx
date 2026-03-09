@@ -17,14 +17,6 @@ interface CodeSubmission {
   timestamp: Date;
 }
 
-interface SuspiciousActivity {
-  id: string;
-  type: string;
-  severity: "low" | "medium" | "high";
-  description: string;
-  timestamp: Date;
-}
-
 interface ExamState {
   mode: ExamMode;
   currentQuestion: number;
@@ -55,40 +47,40 @@ export function ExamProvider({ children }: { children: ReactNode }) {
     currentQuestion: 1,
     timeRemaining: 3600,
     codeSubmissions: [],
-<<<<<<< HEAD
-    suspiciousActivities: [],     // ✅ ALWAYS an array
+    suspiciousActivities: [],
     tabSwitches: 0,
     copyPasteAttempts: 0,
-=======
-    suspiciousActivities: [],
->>>>>>> audioooocpppp
   });
 
-  const addSuspiciousActivity = (activity: {
-    type: string;
-    severity: "low" | "medium" | "high";
-    description: string;
-  }) => {
-    const event = {
-      id: Date.now().toString(),
-      timestamp: new Date(),
-      ...activity,
-    };
+  const startInterview = () => {
+    setExamState((p) => ({ ...p, mode: "interview" }));
+  };
 
+  const switchToCoding = () => {
+    setExamState((p) => ({ ...p, mode: "coding" }));
+  };
+
+  const endExam = () => {
+    setExamState((p) => ({ ...p, mode: "ended" }));
+  };
+
+  const submitCode = (code: string, language: string) => {
     setExamState((p) => ({
       ...p,
-      suspiciousActivities: [...p.suspiciousActivities, event],
+      codeSubmissions: [
+        ...p.codeSubmissions,
+        {
+          id: Date.now().toString(),
+          code,
+          language,
+          timestamp: new Date(),
+        },
+      ],
     }));
+  };
 
-    // 🔥 SEND TO BACKEND (ADMIN DASHBOARD)
-    fetch("http://localhost:8000/proctor/event", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        studentId: "student_001",
-        ...event,
-      }),
-    }).catch(() => {});
+  const updateTimeRemaining = (time: number) => {
+    setExamState((p) => ({ ...p, timeRemaining: time }));
   };
 
   const addSuspiciousActivity = (
@@ -112,41 +104,29 @@ export function ExamProvider({ children }: { children: ReactNode }) {
           ? p.copyPasteAttempts + 1
           : p.copyPasteAttempts,
     }));
+
+    // send event to backend
+    fetch("http://localhost:8000/proctor/event", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        studentId: "student_001",
+        ...newActivity,
+      }),
+    }).catch(() => {});
   };
 
   return (
     <ExamContext.Provider
       value={{
         examState,
-<<<<<<< HEAD
         startInterview,
         switchToCoding,
         endExam,
         submitCode,
         updateTimeRemaining,
-=======
-        startInterview: () =>
-          setExamState((p) => ({ ...p, mode: "interview" })),
-        switchToCoding: () =>
-          setExamState((p) => ({ ...p, mode: "coding" })),
-        endExam: () =>
-          setExamState((p) => ({ ...p, mode: "ended" })),
-        submitCode: (code, language) =>
-          setExamState((p) => ({
-            ...p,
-            codeSubmissions: [
-              ...p.codeSubmissions,
-              {
-                id: Date.now().toString(),
-                code,
-                language,
-                timestamp: new Date(),
-              },
-            ],
-          })),
-        updateTimeRemaining: (time) =>
-          setExamState((p) => ({ ...p, timeRemaining: time })),
->>>>>>> audioooocpppp
         addSuspiciousActivity,
       }}
     >
